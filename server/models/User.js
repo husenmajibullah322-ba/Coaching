@@ -43,6 +43,21 @@ const userSchema = new mongoose.Schema(
       announcements: { type: Boolean, default: true },
       emailUpdates: { type: Boolean, default: false },
     },
+    // FCM device tokens for Web & Android Play Store push notifications
+    fcmTokens: {
+      type: [String],
+      default: [],
+      select: false,
+    },
+    // Optional Teacher-level YouTube OAuth connection (never leaks encrypted token)
+    youtube: {
+      connected: { type: Boolean, default: false },
+      channelId: { type: String, trim: true, default: '' },
+      channelTitle: { type: String, trim: true, default: '' },
+      channelThumbnail: { type: String, trim: true, default: '' },
+      encryptedRefreshToken: { type: String, select: false, default: '' },
+      connectedAt: { type: Date, default: null },
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -79,6 +94,13 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
       newLectures: true,
       announcements: true,
       emailUpdates: false,
+    },
+    youtube: {
+      connected: Boolean(this.youtube?.connected),
+      channelId: this.youtube?.channelId || '',
+      channelTitle: this.youtube?.channelTitle || '',
+      channelThumbnail: this.youtube?.channelThumbnail || '',
+      connectedAt: this.youtube?.connectedAt || null,
     },
     isActive: this.isActive,
     lastLoginAt: this.lastLoginAt,

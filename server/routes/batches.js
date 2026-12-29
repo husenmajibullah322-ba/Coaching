@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Lecture } from '../models/Lecture.js';
 import { Notification } from '../models/Notification.js';
+import { sendPushToUsers } from '../utils/firebase.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {
   escapeRegex,
@@ -418,14 +419,21 @@ router.post('/:id/teachers', requireAuth, requireRole('teacher', 'admin'), async
 
     await Batch.updateOne({ _id: batch._id }, { $addToSet: { teachers: teacher._id } });
 
-    // Send instant in-app notification to the invited teacher
+    // Send instant in-app + FCM push notification to the invited teacher
+    const msg = `You were added as a co-teacher in "${batch.name}".`;
+    const link = `/lectures?batchId=${batch._id}`;
     await Notification.create({
       userId: teacher._id,
       title: 'Added to Batch',
-      message: `You were added as a co-teacher in "${batch.name}".`,
+      message: msg,
       type: 'announcement',
-      link: `/lectures?batchId=${batch._id}`,
+      link,
       read: false,
+    }).catch(() => {});
+    sendPushToUsers([teacher._id], {
+      title: 'Added to Batch',
+      body: msg,
+      link,
     }).catch(() => {});
 
     return res.status(200).json({

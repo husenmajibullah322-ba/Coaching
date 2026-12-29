@@ -9,6 +9,8 @@ import {
   Loader2,
   AlertCircle,
   Users,
+  Youtube,
+  Unlink,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import Pagination from '../components/ui/Pagination';
@@ -126,6 +128,17 @@ export default function TeachersPage() {
       setPwError(err.message || 'Could not reset password.');
     } finally {
       setPwSaving(false);
+    }
+  };
+
+  const handleDisconnectTeacherYouTube = async (teacher) => {
+    const ok = window.confirm(`Disconnect YouTube channel for "${teacher.name}"?`);
+    if (!ok) return;
+    try {
+      await apiRequest(`/youtube/admin/teachers/${teacher.id}`, { method: 'DELETE' });
+      loadTeachers();
+    } catch (err) {
+      setError(err.message || 'Could not disconnect YouTube channel.');
     }
   };
 
@@ -255,16 +268,17 @@ export default function TeachersPage() {
                 <th className="px-4 py-3.5">Teacher</th>
                 <th className="px-4 py-3.5">Subject</th>
                 <th className="px-4 py-3.5">Lectures</th>
+                <th className="px-4 py-3.5">YouTube</th>
                 <th className="px-4 py-3.5">Status</th>
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <TableSkeletonRows rows={6} cols={5} />
+                <TableSkeletonRows rows={6} cols={6} />
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center">
+                  <td colSpan={6} className="px-4 py-12 text-center">
                     <Users className="w-8 h-8 mx-auto mb-2 opacity-40" style={{ color: 'var(--fg-muted)' }} />
                     <p className="text-sm font-semibold" style={{ color: 'var(--fg)' }}>
                       No teachers found
@@ -296,6 +310,45 @@ export default function TeachersPage() {
                     </td>
                     <td className="px-4 py-3.5 text-xs font-bold" style={{ color: 'var(--fg)' }}>
                       {t.lectureCount}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {t.youtube?.connected ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <span
+                            title={t.youtube.channelTitle || 'Own YouTube channel'}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold max-w-[140px] truncate"
+                            style={{
+                              backgroundColor: 'var(--yt-red-soft)',
+                              color: 'var(--yt-red)',
+                            }}
+                          >
+                            <Youtube className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{t.youtube.channelTitle || 'Own'}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDisconnectTeacherYouTube(t)}
+                            title="Disconnect teacher's YouTube channel"
+                            className="w-6 h-6 rounded-md flex items-center justify-center cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--surface-muted)',
+                              color: 'var(--fg-muted)',
+                            }}
+                          >
+                            <Unlink className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                          style={{
+                            backgroundColor: 'var(--surface-muted)',
+                            color: 'var(--fg-muted)',
+                          }}
+                        >
+                          Institute
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3.5">
                       <span

@@ -7,6 +7,7 @@ import { Progress } from '../models/Progress.js';
 import { Notification } from '../models/Notification.js';
 import { LectureDoubt } from '../models/LectureDoubt.js';
 import { User } from '../models/User.js';
+import { sendPushToUsers } from '../utils/firebase.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {
   escapeRegex,
@@ -63,15 +64,22 @@ async function notifyBatchStudents(lecture, titlePrefix = 'New') {
       .lean();
 
     if (!students.length) return;
+    const title = `${titlePrefix} ${lecture.subject} ${lecture.type === 'live' ? 'Live Class' : 'Lecture'}`;
+    const link = `/lectures/${lecture._id}`;
     const docs = students.map((s) => ({
       userId: s._id,
-      title: `${titlePrefix} ${lecture.subject} ${lecture.type === 'live' ? 'Live Class' : 'Lecture'}`,
+      title,
       message: lecture.title,
       type: 'lecture',
-      link: `/lectures/${lecture._id}`,
+      link,
       read: false,
     }));
     await Notification.insertMany(docs, { ordered: false });
+    // Fire FCM push notifications (no-op if Firebase keys aren't set yet)
+    sendPushToUsers(
+      students.map((s) => s._id),
+      { title, body: lecture.title, link }
+    ).catch(() => {});
   } catch (err) {
     console.error('[Notify Error]', err?.message || err);
   }
@@ -221,6 +229,7 @@ router.get('/', requireAuth, async (req, res, next) => {
                 chapter: 1,
                 thumbnailUrl: 1,
                 duration: 1,
+                provider: 1,
                 type: 1,
                 liveStatus: 1,
                 isPublished: 1,
@@ -244,6 +253,7 @@ router.get('/', requireAuth, async (req, res, next) => {
         chapter: doc.chapter || '',
         thumbnailUrl: doc.thumbnailUrl,
         duration: doc.duration || '',
+        provider: doc.provider || 'youtube',
         type: doc.type || 'recorded',
         liveStatus: doc.liveStatus || 'ended',
         isPublished: doc.isPublished,
@@ -263,7 +273,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     // Teacher & Admin query
     const [docs, totalItems] = await Promise.all([
       Lecture.find(match)
-        .select('_id batchId title subject chapter thumbnailUrl duration type liveStatus isPublished createdBy createdAt')
+        .select('_id batchId title subject chapter thumbnailUrl duration provider type liveStatus isPublished createdBy createdAt')
         .populate('batchId', 'name')
         .populate('createdBy', 'name')
         .sort({ liveStatus: -1, createdAt: -1 })
@@ -290,6 +300,7 @@ router.get('/', requireAuth, async (req, res, next) => {
         chapter: doc.chapter || '',
         thumbnailUrl: doc.thumbnailUrl,
         duration: doc.duration || '',
+        provider: doc.provider || 'youtube',
         type: doc.type || 'recorded',
         liveStatus: doc.liveStatus || 'ended',
         isPublished: doc.isPublished,
@@ -387,6 +398,9 @@ router.get('/:id', requireAuth, async (req, res, next) => {
         youtubeVideoId: lecture.youtubeVideoId,
         thumbnailUrl: lecture.thumbnailUrl,
         duration: lecture.duration || '',
+        provider: lecture.provider || 'youtube',
+        livekitRoomName: lecture.livekitRoomName || '',
+        egressId: lecture.egressId || '',
         type: lecture.type || 'recorded',
         liveStatus: lecture.liveStatus || 'ended',
         resources: lecture.resources || [],
@@ -424,18 +438,30 @@ router.post('/', requireAuth, requireRole('teacher', 'admin'), async (req, res, 
       });
     }
 
-    const { batchId, youtubeInput, type, ...rest } = parsed.data;
+    const { batchId, youtubeInput, provider, type, ...rest } = parsed.data;
     if (!isValidObjectId(batchId)) {
       return res.status(400).json({ success: false, message: 'Invalid batch selected.' });
     }
 
-    const videoId = extractYouTubeVideoId(youtubeInput);
-    if (!videoId) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please enter a valid YouTube video URL or 11-character video ID.',
-        fieldErrors: { youtubeInput: 'Invalid YouTube link or video ID.' },
-      });
+    const useLiveKit = provider === 'livekit';
+    let videoId = '';
+    let thumbnailUrl = '';
+
+    if (useLiveKit) {
+      if (youtubeInput && youtubeInput.trim()) {
+        videoId = extractYouTubeVideoId(youtubeInput) || '';
+        thumbnailUrl = videoId ? buildYouTubeThumbnail(videoId) : '';
+      }
+    } else {
+      videoId = extractYouTubeVideoId(youtubeInput);
+      if (!videoId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid YouTube video URL or 11-character video ID.',
+          fieldErrors: { youtubeInput: 'Invalid YouTube link or video ID.' },
+        });
+      }
+      thumbnailUrl = buildYouTubeThumbnail(videoId);
     }
 
     await connectDB();
@@ -450,29 +476,36 @@ router.post('/', requireAuth, requireRole('teacher', 'admin'), async (req, res, 
       });
     }
 
-    // No scheduling: choosing Live goes LIVE immediately!
-    const liveStatus = type === 'live' ? 'live' : 'ended';
+    const finalType = useLiveKit ? 'live' : type || 'recorded';
+    const liveStatus = finalType === 'live' ? 'live' : 'ended';
 
     const lecture = await Lecture.create({
       ...rest,
       batchId: batch._id,
-      type: type || 'recorded',
+      provider: useLiveKit ? 'livekit' : 'youtube',
+      type: finalType,
       liveStatus,
       youtubeVideoId: videoId,
-      thumbnailUrl: buildYouTubeThumbnail(videoId),
+      thumbnailUrl,
       createdBy: req.user._id,
     });
 
+    if (useLiveKit) {
+      lecture.livekitRoomName = `jnv-lecture-${lecture._id}`;
+      await lecture.save();
+    }
+
     if (lecture.isPublished) {
-      notifyBatchStudents(lecture, type === 'live' ? 'LIVE NOW:' : 'New');
+      notifyBatchStudents(lecture, finalType === 'live' ? 'LIVE NOW:' : 'New');
     }
 
     return res.status(201).json({
       success: true,
-      message: type === 'live' ? 'Live class started!' : 'Lecture added successfully.',
+      message: finalType === 'live' ? 'Live class started!' : 'Lecture added successfully.',
       lecture: {
         id: String(lecture._id),
         batchId: String(lecture.batchId),
+        provider: lecture.provider,
         liveStatus: lecture.liveStatus,
       },
     });
@@ -526,10 +559,17 @@ router.patch('/:id', requireAuth, requireRole('teacher', 'admin'), async (req, r
     }
 
     if (youtubeInput !== undefined) {
-      const videoId = extractYouTubeVideoId(youtubeInput);
-      if (!videoId) return res.status(400).json({ success: false, message: 'Invalid YouTube link or ID.' });
-      lecture.youtubeVideoId = videoId;
-      lecture.thumbnailUrl = buildYouTubeThumbnail(videoId);
+      const trimmedYt = youtubeInput.trim();
+      if (!trimmedYt) {
+        if (lecture.provider !== 'livekit') {
+          return res.status(400).json({ success: false, message: 'YouTube link or ID is required.' });
+        }
+      } else {
+        const videoId = extractYouTubeVideoId(trimmedYt);
+        if (!videoId) return res.status(400).json({ success: false, message: 'Invalid YouTube link or ID.' });
+        lecture.youtubeVideoId = videoId;
+        lecture.thumbnailUrl = buildYouTubeThumbnail(videoId);
+      }
     }
 
     Object.assign(lecture, updates);

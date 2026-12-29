@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   User,
   Bell,
@@ -10,9 +10,11 @@ import {
   Loader2,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import YouTubeOAuthSection from '../components/settings/YouTubeOAuthSection';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiRequest } from '../lib/api';
+import { isWebPushConfigured, enableWebPush, disableWebPush } from '../lib/firebase';
 
 function ToggleRow({ label, description, checked, onChange, disabled, isLast = false }) {
   return (
@@ -65,6 +67,14 @@ export default function SettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(() => {
+    try {
+      return Boolean(localStorage.getItem('jnv-fcm-token'));
+    } catch {
+      return false;
+    }
+  });
   const [notice, setNotice] = useState({ type: '', text: '' });
 
   useEffect(() => {
@@ -80,10 +90,10 @@ export default function SettingsPage() {
     });
   }, [user]);
 
-  const showNotice = (type, text) => {
+  const showNotice = useCallback((type, text) => {
     setNotice({ type, text });
     setTimeout(() => setNotice({ type: '', text: '' }), 4000);
-  };
+  }, []);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -119,6 +129,25 @@ export default function SettingsPage() {
       showNotice('error', err.message || 'Could not save preference.');
     } finally {
       setSavingPrefs(false);
+    }
+  };
+
+  const handleTogglePush = async () => {
+    setPushBusy(true);
+    try {
+      if (pushEnabled) {
+        await disableWebPush();
+        setPushEnabled(false);
+        showNotice('success', 'Device push alerts disabled.');
+      } else {
+        await enableWebPush();
+        setPushEnabled(true);
+        showNotice('success', 'Device push alerts enabled!');
+      }
+    } catch (err) {
+      showNotice('error', err.message || 'Could not update push notifications.');
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -293,7 +322,37 @@ export default function SettingsPage() {
               onChange={(val) => handleTogglePref('emailUpdates', val)}
             />
           </div>
+
+          <div
+            className="mt-4 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            style={{ borderTop: '1px solid var(--border)' }}
+          >
+            <div>
+              <div className="text-sm font-semibold" style={{ color: 'var(--fg)' }}>
+                Device Push Alerts
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+                {isWebPushConfigured()
+                  ? 'Receive instant alerts on this phone or browser even when the app is closed.'
+                  : 'Push notifications are currently unavailable on this device.'}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={pushBusy}
+              onClick={handleTogglePush}
+              className={`px-4 py-2 rounded-lg text-xs font-bold shrink-0 cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-60 ${
+                pushEnabled ? 'ed-btn-secondary' : 'ed-btn-primary'
+              }`}
+            >
+              {pushBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{pushEnabled ? 'Disable Push' : 'Enable Push Alerts'}</span>
+            </button>
+          </div>
         </section>
+
+        {/* YouTube OAuth Integration (Admin always, Teacher only when Admin enables it) */}
+        <YouTubeOAuthSection role={user?.role} onNotice={showNotice} />
 
         {/* Appearance Section */}
         <section className="py-6" style={{ borderBottom: '1px solid var(--border)' }}>

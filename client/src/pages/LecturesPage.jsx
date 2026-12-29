@@ -311,13 +311,26 @@ export default function LecturesPage() {
                   <Link
                     to={`/lectures/${lec.id}`}
                     className="relative aspect-video w-full overflow-hidden group block"
-                    style={{ backgroundColor: 'var(--surface-muted)' }}
+                    style={{
+                      background: lec.thumbnailUrl
+                        ? 'var(--surface-muted)'
+                        : 'linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%)',
+                    }}
                   >
-                    <img
-                      src={lec.thumbnailUrl}
-                      alt={lec.title}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
+                    {lec.thumbnailUrl ? (
+                      <img
+                        src={lec.thumbnailUrl}
+                        alt={lec.title}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-white gap-1.5">
+                        <Radio className="w-8 h-8 text-amber-300" />
+                        <span className="text-xs font-extrabold tracking-wide">
+                          {isLiveNow ? 'IN-APP LIVE CLASS' : 'LIVE REPLAY'}
+                        </span>
+                      </div>
+                    )}
                     <div className="absolute inset-0 flex items-center justify-center bg-black/15">
                       <span className="w-11 h-11 rounded-full bg-red-600/92 text-white flex items-center justify-center shadow-lg transition-transform group-hover:scale-110">
                         <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -443,7 +456,14 @@ export default function LecturesPage() {
           setModalOpen(false);
           setEditingLecture(null);
         }}
-        onSaved={fetchLectures}
+        onSaved={(saved) => {
+          // Jump straight into the newly created LiveKit room!
+          if (!editingLecture && saved?.provider === 'livekit' && saved?.id) {
+            window.location.assign(`/lectures/${saved.id}`);
+            return;
+          }
+          fetchLectures();
+        }}
       />
     </DashboardLayout>
   );

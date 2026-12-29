@@ -1,13 +1,10 @@
 import { useState, useEffect } from 'react';
 import {
   X,
-  Link2,
-  UploadCloud,
   Loader2,
   AlertCircle,
   Plus,
   Trash2,
-  Youtube,
   Radio,
   PlaySquare,
 } from 'lucide-react';
@@ -20,7 +17,8 @@ const EMPTY_FORM = {
   title: '',
   subject: 'Mathematics',
   chapter: '',
-  type: 'recorded',
+  provider: 'youtube', // 'youtube' | 'livekit'
+  type: 'recorded', // 'recorded' | 'live'
   liveStatus: 'ended',
   youtubeInput: '',
   duration: '',
@@ -31,7 +29,6 @@ const EMPTY_FORM = {
 
 export default function LectureModal({ open, lecture = null, defaultBatchId = '', onClose, onSaved }) {
   const isEditing = Boolean(lecture);
-  const [tab, setTab] = useState('link');
   const [batches, setBatches] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -39,11 +36,8 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
-  const hasGoogleClient = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
-
   useEffect(() => {
     if (!open) return;
-    setTab('link');
     setError('');
     setFieldErrors({});
 
@@ -74,6 +68,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
           title: l.title || '',
           subject: l.subject || 'Mathematics',
           chapter: l.chapter || '',
+          provider: l.provider || 'youtube',
           type: l.type || 'recorded',
           liveStatus: l.liveStatus || 'ended',
           youtubeInput: l.youtubeVideoId || '',
@@ -84,7 +79,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
         });
       })
       .catch((err) => {
-        if (active) setError(err.message || 'Could not load lecture details.');
+        if (active) setError(err.message || 'Could not load details.');
       })
       .finally(() => {
         if (active) setLoadingDetail(false);
@@ -96,7 +91,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
   }, [open, lecture, defaultBatchId]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
@@ -110,6 +105,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
 
   if (!open) return null;
 
+  const isLiveKit = form.provider === 'livekit';
   const previewId = previewYouTubeId(form.youtubeInput);
   const previewThumb = getThumbnailPreview(previewId);
 
@@ -118,6 +114,16 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     if (fieldErrors[name]) setFieldErrors((prev) => ({ ...prev, [name]: '' }));
     if (error) setError('');
+  };
+
+  const selectMode = (mode) => {
+    if (mode === 'livekit') {
+      setForm((p) => ({ ...p, provider: 'livekit', type: 'live', liveStatus: 'live' }));
+    } else if (mode === 'yt-live') {
+      setForm((p) => ({ ...p, provider: 'youtube', type: 'live', liveStatus: 'live' }));
+    } else {
+      setForm((p) => ({ ...p, provider: 'youtube', type: 'recorded', liveStatus: 'ended' }));
+    }
   };
 
   const addResource = () => {
@@ -142,7 +148,12 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
     setFieldErrors({});
 
     if (!form.batchId) {
-      setError('Please create a batch first and select it for this lecture.');
+      setError('Please create a batch first and select it.');
+      return;
+    }
+
+    if (!isLiveKit && !form.youtubeInput.trim()) {
+      setFieldErrors({ youtubeInput: 'Please paste a YouTube link or video ID.' });
       return;
     }
 
@@ -152,6 +163,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
       title: form.title.trim(),
       subject: form.subject,
       chapter: form.chapter.trim(),
+      provider: form.provider,
       type: form.type,
       liveStatus: form.type === 'live' ? (isEditing ? form.liveStatus : 'live') : 'ended',
       youtubeInput: form.youtubeInput.trim(),
@@ -163,12 +175,10 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
 
     setSubmitting(true);
     try {
-      if (isEditing) {
-        await apiRequest(`/lectures/${lecture.id}`, { method: 'PATCH', body: payload });
-      } else {
-        await apiRequest('/lectures', { method: 'POST', body: payload });
-      }
-      onSaved();
+      const res = isEditing
+        ? await apiRequest(`/lectures/${lecture.id}`, { method: 'PATCH', body: payload })
+        : await apiRequest('/lectures', { method: 'POST', body: payload });
+      onSaved(res?.lecture);
       onClose();
     } catch (err) {
       setError(err.message || 'Could not save lecture.');
@@ -177,6 +187,8 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
       setSubmitting(false);
     }
   };
+
+  const activeMode = isLiveKit ? 'livekit' : form.type === 'live' ? 'yt-live' : 'recorded';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
@@ -194,17 +206,14 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
       >
         <div
           className="px-5 py-4 flex items-center justify-between gap-3 shrink-0"
-          style={{
-            backgroundColor: 'var(--surface-subtle)',
-            borderBottom: '1px solid var(--border)',
-          }}
+          style={{ backgroundColor: 'var(--surface-subtle)', borderBottom: '1px solid var(--border)' }}
         >
           <div>
             <h2 className="text-base sm:text-lg font-extrabold" style={{ color: 'var(--fg)' }}>
-              {isEditing ? 'Edit Lecture / Live Class' : 'Add Lecture or Live Class'}
+              {isEditing ? 'Edit Lecture' : 'Add Lecture / Go Live'}
             </h2>
             <p className="text-xs" style={{ color: 'var(--fg-muted)' }}>
-              Assign to one of your batches — students enrolled in that batch get access.
+              Start an instant in-app LiveKit room or link a YouTube recorded lecture.
             </p>
           </div>
           <button
@@ -219,69 +228,10 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {!isEditing && (
-            <div
-              className="grid grid-cols-2 p-1 rounded-xl"
-              style={{ backgroundColor: 'var(--surface-muted)', border: '1px solid var(--border)' }}
-            >
-              <button
-                type="button"
-                onClick={() => setTab('link')}
-                className="py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                style={{
-                  backgroundColor: tab === 'link' ? 'var(--surface)' : 'transparent',
-                  color: tab === 'link' ? 'var(--primary)' : 'var(--fg-muted)',
-                }}
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>Paste YouTube Link</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('upload')}
-                className="py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                style={{
-                  backgroundColor: tab === 'upload' ? 'var(--surface)' : 'transparent',
-                  color: tab === 'upload' ? 'var(--primary)' : 'var(--fg-muted)',
-                }}
-              >
-                <UploadCloud className="w-3.5 h-3.5" />
-                <span>Upload to YouTube</span>
-              </button>
-            </div>
-          )}
-
           {loadingDetail ? (
             <div className="py-12 flex items-center justify-center gap-2 text-sm" style={{ color: 'var(--fg-muted)' }}>
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Loading details...</span>
-            </div>
-          ) : tab === 'upload' ? (
-            <div
-              className="rounded-2xl p-6 text-center space-y-3"
-              style={{ backgroundColor: 'var(--surface-subtle)', border: '1px dashed var(--border-strong)' }}
-            >
-              <div
-                className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center"
-                style={{ backgroundColor: 'var(--yt-red-soft)', color: 'var(--yt-red)' }}
-              >
-                <Youtube className="w-6 h-6" />
-              </div>
-              <h3 className="text-sm font-bold" style={{ color: 'var(--fg)' }}>
-                {hasGoogleClient ? 'Direct Upload Ready' : 'Use YouTube Studio for Free Uploads'}
-              </h3>
-              <p className="text-xs leading-relaxed max-w-md mx-auto" style={{ color: 'var(--fg-muted)' }}>
-                Upload your recorded video or schedule an Unlisted Live Stream on YouTube Studio,
-                then paste the link in the &quot;Paste YouTube Link&quot; tab. When a live stream ends,
-                YouTube automatically saves the full replay on that exact same link.
-              </p>
-              <button
-                type="button"
-                onClick={() => setTab('link')}
-                className="px-4 py-2 rounded-lg text-xs font-semibold ed-btn-primary cursor-pointer"
-              >
-                Switch to Paste Link
-              </button>
             </div>
           ) : (
             <form id="lecture-form" onSubmit={handleSubmit} className="space-y-4">
@@ -295,54 +245,51 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
                 </div>
               )}
 
-              {/* Recorded vs Live Class Switcher */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { id: 'recorded', label: 'Recorded Lecture', icon: PlaySquare },
-                  { id: 'live', label: 'Live Class (Auto-saves)', icon: Radio },
-                ].map((item) => {
-                  const active = form.type === item.id;
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() =>
-                        setForm((p) => ({
-                          ...p,
-                          type: item.id,
-                          liveStatus: item.id === 'live' ? 'live' : 'ended',
-                        }))
-                      }
-                      className="p-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                      style={{
-                        backgroundColor: active
-                          ? item.id === 'live'
-                            ? 'var(--yt-red-soft)'
-                            : 'var(--primary-soft)'
-                          : 'var(--surface-subtle)',
-                        color: active
-                          ? item.id === 'live'
-                            ? 'var(--yt-red)'
-                            : 'var(--primary)'
-                          : 'var(--fg-muted)',
-                        border: `1.5px solid ${
-                          active
-                            ? item.id === 'live'
-                              ? 'var(--yt-red)'
-                              : 'var(--primary)'
-                            : 'var(--border)'
-                        }`,
-                      }}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Mode Selector */}
+              {!isEditing && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => selectMode('livekit')}
+                    className="p-3 rounded-xl text-left cursor-pointer flex items-center gap-2.5"
+                    style={{
+                      backgroundColor: activeMode === 'livekit' ? 'var(--yt-red-soft)' : 'var(--surface-subtle)',
+                      border: `1.5px solid ${activeMode === 'livekit' ? 'var(--yt-red)' : 'var(--border)'}`,
+                    }}
+                  >
+                    <Radio className="w-5 h-5 shrink-0" style={{ color: 'var(--yt-red)' }} />
+                    <div className="leading-tight">
+                      <div className="text-xs font-extrabold" style={{ color: 'var(--fg)' }}>
+                        Go Live In-App (LiveKit)
+                      </div>
+                      <div className="text-[10px] mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+                        Camera, screen share &amp; instant chat — no YT Studio
+                      </div>
+                    </div>
+                  </button>
 
-              {/* Batch Selection */}
+                  <button
+                    type="button"
+                    onClick={() => selectMode('recorded')}
+                    className="p-3 rounded-xl text-left cursor-pointer flex items-center gap-2.5"
+                    style={{
+                      backgroundColor: activeMode === 'recorded' ? 'var(--primary-soft)' : 'var(--surface-subtle)',
+                      border: `1.5px solid ${activeMode === 'recorded' ? 'var(--primary)' : 'var(--border)'}`,
+                    }}
+                  >
+                    <PlaySquare className="w-5 h-5 shrink-0" style={{ color: 'var(--primary)' }} />
+                    <div className="leading-tight">
+                      <div className="text-xs font-extrabold" style={{ color: 'var(--fg)' }}>
+                        Recorded Video (YouTube)
+                      </div>
+                      <div className="text-[10px] mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+                        Paste unlisted YouTube link · ₹0 forever
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label htmlFor="lec-batch" className="block text-xs font-semibold mb-1" style={{ color: 'var(--fg)' }}>
                   Batch *
@@ -381,7 +328,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
                   required
                   value={form.title}
                   onChange={handleChange}
-                  placeholder="e.g. Fractions & Decimals — Live Doubt Session"
+                  placeholder={isLiveKit ? 'e.g. Live Maths Doubt Class' : 'e.g. Number System — Chapter 1'}
                   className="w-full h-10 px-3.5 rounded-xl text-sm focus:outline-none"
                   style={{
                     backgroundColor: 'var(--surface)',
@@ -390,26 +337,6 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
                   }}
                 />
               </div>
-
-              {form.type === 'live' && (
-                <div
-                  className="rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2"
-                  style={{
-                    backgroundColor: 'var(--yt-red-soft)',
-                    color: 'var(--yt-red)',
-                    border: '1px solid var(--border)',
-                  }}
-                >
-                  <Radio className="w-4 h-4 shrink-0" />
-                  <span>
-                    {isEditing
-                      ? form.liveStatus === 'live'
-                        ? 'Currently LIVE — end it from the Watch Page when finished.'
-                        : 'This live class has ended and is saved as a recorded replay.'
-                      : 'Goes LIVE immediately with realtime doubt chat. When you end the stream, YouTube keeps the full replay on this same link.'}
-                  </span>
-                </div>
-              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
@@ -463,13 +390,13 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
 
               <div>
                 <label htmlFor="lec-yt" className="block text-xs font-semibold mb-1" style={{ color: 'var(--fg)' }}>
-                  YouTube {form.type === 'live' ? 'Live Stream ' : ''}Link or Video ID *
+                  {isLiveKit ? 'Replay YouTube Link (optional — attach after ending)' : 'YouTube Link or Video ID *'}
                 </label>
                 <input
                   id="lec-yt"
                   name="youtubeInput"
                   type="text"
-                  required
+                  required={!isLiveKit}
                   value={form.youtubeInput}
                   onChange={handleChange}
                   placeholder="https://www.youtube.com/watch?v=... or 11-char ID"
@@ -571,7 +498,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
           )}
         </div>
 
-        {!loadingDetail && tab === 'link' && (
+        {!loadingDetail && (
           <div
             className="px-5 py-3.5 flex items-center justify-end gap-2.5 shrink-0"
             style={{ backgroundColor: 'var(--surface-subtle)', borderTop: '1px solid var(--border)' }}
@@ -586,7 +513,7 @@ export default function LectureModal({ open, lecture = null, defaultBatchId = ''
               className="px-5 py-2 rounded-lg text-xs font-bold ed-btn-primary inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{isEditing ? 'Save Changes' : 'Save Lecture'}</span>
+              <span>{isEditing ? 'Save Changes' : isLiveKit ? 'Start Live Room' : 'Save Lecture'}</span>
             </button>
           </div>
         )}

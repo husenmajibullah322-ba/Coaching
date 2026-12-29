@@ -1,73 +1,32 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Send, Pin, Trash2, MessageSquare, Radio, Loader2 } from 'lucide-react';
+import { Send, Pin, Trash2, MessageSquare, Loader2 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 
-export default function LiveDoubtChat({ lectureId, isLive, isStaffOwner }) {
+// Saved Q&A / Doubts backed by MongoDB — zero polling!
+// During LiveKit live classes, instant realtime chat runs inside LiveKit's built-in data channel.
+export default function LiveDoubtChat({ lectureId, isStaffOwner }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const lastTimestampRef = useRef('');
   const listEndRef = useRef(null);
 
-  const loadInitial = useCallback(async () => {
+  const loadDoubts = useCallback(async () => {
     setLoading(true);
     try {
       const res = await apiRequest(`/doubts/${lectureId}`);
-      const items = res?.items || [];
-      setMessages(items);
-      if (items.length > 0) {
-        lastTimestampRef.current = items[items.length - 1].createdAt;
-      } else {
-        lastTimestampRef.current = '';
-      }
+      setMessages(res?.items || []);
     } catch {
-      // Quiet fail if not permitted
+      // Quiet fail
     } finally {
       setLoading(false);
     }
   }, [lectureId]);
 
   useEffect(() => {
-    loadInitial();
-  }, [loadInitial]);
-
-  // Lightweight incremental polling ONLY while stream is LIVE & tab is visible (Vercel-safe, zero WebSockets)
-  useEffect(() => {
-    if (!isLive) return undefined;
-
-    const poll = async () => {
-      if (document.hidden) return;
-      try {
-        const after = lastTimestampRef.current
-          ? `?after=${encodeURIComponent(lastTimestampRef.current)}`
-          : '';
-        const res = await apiRequest(`/doubts/${lectureId}${after}`);
-        const newItems = res?.items || [];
-        if (newItems.length > 0) {
-          setMessages((prev) => {
-            const seen = new Set(prev.map((m) => m.id));
-            const merged = [...prev];
-            for (const item of newItems) {
-              if (!seen.has(item.id)) merged.push(item);
-            }
-            return merged;
-          });
-          lastTimestampRef.current = newItems[newItems.length - 1].createdAt;
-        }
-      } catch {
-        // Ignore transient poll errors
-      }
-    };
-
-    const interval = setInterval(poll, 3500);
-    return () => clearInterval(interval);
-  }, [lectureId, isLive]);
-
-  useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [messages.length]);
+    loadDoubts();
+  }, [loadDoubts]);
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -81,13 +40,12 @@ export default function LiveDoubtChat({ lectureId, isLive, isStaffOwner }) {
         body: { message: text },
       });
       if (res?.item) {
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === res.item.id)) return prev;
-          return [...prev, res.item];
-        });
-        lastTimestampRef.current = res.item.createdAt;
+        setMessages((prev) => [...prev, res.item]);
       }
       setInput('');
+      setTimeout(() => {
+        listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
     } catch (err) {
       setError(err.message || 'Could not send message.');
     } finally {
@@ -119,10 +77,9 @@ export default function LiveDoubtChat({ lectureId, isLive, isStaffOwner }) {
 
   return (
     <div
-      className="rounded-2xl overflow-hidden flex flex-col h-[460px]"
+      className="rounded-2xl overflow-hidden flex flex-col h-[420px]"
       style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
     >
-      {/* Header */}
       <div
         className="px-4 py-3 flex items-center justify-between gap-2 shrink-0"
         style={{ backgroundColor: 'var(--surface-subtle)', borderBottom: '1px solid var(--border)' }}
@@ -130,18 +87,14 @@ export default function LiveDoubtChat({ lectureId, isLive, isStaffOwner }) {
         <div className="flex items-center gap-2">
           <MessageSquare className="w-4 h-4" style={{ color: 'var(--primary)' }} />
           <h3 className="text-sm font-extrabold" style={{ color: 'var(--fg)' }}>
-            {isLive ? 'Live Doubt Chat' : 'Doubts & Q&A'}
+            Doubts &amp; Q&amp;A
           </h3>
         </div>
-        {isLive && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white animate-pulse">
-            <Radio className="w-3 h-3" />
-            LIVE
-          </span>
-        )}
+        <span className="text-[11px] font-medium" style={{ color: 'var(--fg-muted)' }}>
+          {messages.length}
+        </span>
       </div>
 
-      {/* Pinned Doubts */}
       {pinned.length > 0 && (
         <div
           className="px-3.5 py-2 space-y-1 shrink-0"
@@ -159,21 +112,20 @@ export default function LiveDoubtChat({ lectureId, isLive, isStaffOwner }) {
         </div>
       )}
 
-      {/* Messages List */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
         {loading ? (
           <div className="h-full flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--fg-muted)' }}>
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Loading chat...</span>
+            <span>Loading doubts...</span>
           </div>
         ) : messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-4">
             <MessageSquare className="w-7 h-7 mb-2 opacity-35" style={{ color: 'var(--fg-muted)' }} />
             <p className="text-xs font-semibold" style={{ color: 'var(--fg)' }}>
-              No doubts asked yet
+              No doubts yet
             </p>
             <p className="text-[11px] mt-0.5" style={{ color: 'var(--fg-muted)' }}>
-              Type your question below — your teacher will see it right away!
+              Have a question on this lecture? Post it below!
             </p>
           </div>
         ) : (
@@ -237,7 +189,6 @@ export default function LiveDoubtChat({ lectureId, isLive, isStaffOwner }) {
         <div ref={listEndRef} />
       </div>
 
-      {/* Input Bar */}
       <form
         onSubmit={handleSend}
         className="p-3 shrink-0 space-y-1.5"

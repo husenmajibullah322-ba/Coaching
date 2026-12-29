@@ -46,16 +46,55 @@ const lectureSchema = new mongoose.Schema(
       maxlength: 100,
       default: '',
     },
+    provider: {
+      type: String,
+      enum: ['youtube', 'livekit'],
+      default: 'youtube',
+      index: true,
+    },
+    livekitRoomName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    egressId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    youtubeBroadcastId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    youtubeStreamId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    youtubeChannelOwner: {
+      type: String,
+      enum: ['none', 'manual', 'institute', 'teacher'],
+      default: 'none',
+    },
+    youtubeOwnerUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     youtubeVideoId: {
       type: String,
-      required: true,
       trim: true,
-      match: /^[a-zA-Z0-9_-]{11}$/,
+      default: '',
+      validate: {
+        validator: (v) => !v || /^[a-zA-Z0-9_-]{11}$/.test(v),
+        message: 'Invalid YouTube video ID.',
+      },
     },
     thumbnailUrl: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
     },
     duration: {
       type: String,

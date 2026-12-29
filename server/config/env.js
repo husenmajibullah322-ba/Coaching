@@ -28,6 +28,23 @@ export const env = {
   adminName: process.env.ADMIN_NAME || 'JNV Missions Admin',
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
+  // LiveKit Cloud (in-app live classes)
+  livekitUrl: (process.env.LIVEKIT_URL || '').trim(),
+  livekitApiKey: (process.env.LIVEKIT_API_KEY || '').trim(),
+  livekitApiSecret: (process.env.LIVEKIT_API_SECRET || '').trim(),
+  // Optional YouTube RTMP push target for LiveKit Egress (fallback if OAuth not connected)
+  youtubeRtmpUrl: (process.env.YOUTUBE_RTMP_URL || '').trim().replace(/\/+$/, ''),
+  youtubeStreamKey: (process.env.YOUTUBE_STREAM_KEY || '').trim(),
+  // Google OAuth 2.0 + YouTube Data API v3 (Admin + optional Teacher channels)
+  googleOAuthClientId: (process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim(),
+  googleOAuthClientSecret: (process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(),
+  googleOAuthRedirectUri: (
+    process.env.GOOGLE_OAUTH_REDIRECT_URI ||
+    `${(process.env.SERVER_URL || 'http://localhost:5000').replace(/\/+$/, '')}/api/youtube/oauth/callback`
+  ).trim(),
+  tokenEncryptionKey: (process.env.TOKEN_ENCRYPTION_KEY || '').trim(),
+  // Firebase Admin SDK (single-line JSON string for FCM push notifications)
+  firebaseServiceAccountJson: (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim(),
 };
 
 export function getAllowedOrigins() {

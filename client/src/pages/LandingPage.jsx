@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/landing/Navbar';
 import HeroSection from '../components/landing/HeroSection';
 import CourseCategoriesSection from '../components/landing/CourseCategoriesSection';
@@ -9,10 +11,32 @@ import YoutubeCommunitySection from '../components/landing/YoutubeCommunitySecti
 import FaqSection from '../components/landing/FaqSection';
 import Footer from '../components/landing/Footer';
 
+function isInstalledAppMode() {
+  try {
+    if (window.Capacitor?.isNativePlatform?.()) return true;
+    if (window.matchMedia?.('(display-mode: standalone)').matches) return true;
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { user, loading } = useAuth();
+
+  // Auto-login on startup inside Play Store / installed PWA app mode
+  useEffect(() => {
+    if (!loading && user && isInstalledAppMode()) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [user, loading, navigate]);
 
   const handleOpenAuth = (mode) => {
+    if (user) {
+      navigate('/dashboard');
+      return;
+    }
     navigate(mode === 'signup' ? '/signup' : '/login');
   };
 

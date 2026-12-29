@@ -1,10 +1,19 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { connectDB } from '../config/db.js';
 import { Notification } from '../models/Notification.js';
+import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { parsePagination, buildPaginationMeta, isValidObjectId } from '../utils/query.js';
+import { validateBody } from '../utils/validators.js';
 
 const router = Router();
+
+const deviceTokenSchema = z
+  .object({
+    token: z.string().trim().min(20).max(500),
+  })
+  .strict();
 
 // GET /api/notifications — server-paginated user-scoped notifications
 router.get('/', requireAuth, async (req, res, next) => {
@@ -38,6 +47,42 @@ router.get('/', requireAuth, async (req, res, next) => {
       })),
       pagination: buildPaginationMeta({ page, limit, totalItems }),
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/notifications/device-token — save FCM device token for Web / Play Store push
+router.post('/device-token', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = validateBody(deviceTokenSchema, req.body);
+    if (!parsed.ok) {
+      return res.status(400).json({ success: false, message: parsed.error });
+    }
+    await connectDB();
+    await User.updateOne(
+      { _id: req.user._id },
+      { $addToSet: { fcmTokens: parsed.data.token } }
+    );
+    return res.status(200).json({ success: true, message: 'Push notifications enabled.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// DELETE /api/notifications/device-token — remove FCM device token
+router.delete('/device-token', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = validateBody(deviceTokenSchema, req.body);
+    if (!parsed.ok) {
+      return res.status(400).json({ success: false, message: parsed.error });
+    }
+    await connectDB();
+    await User.updateOne(
+      { _id: req.user._id },
+      { $pull: { fcmTokens: parsed.data.token } }
+    );
+    return res.status(200).json({ success: true, message: 'Push notifications disabled.' });
   } catch (err) {
     return next(err);
   }

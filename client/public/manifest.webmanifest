@@ -1,0 +1,17 @@
+{
+  "name": "JNV MISSIONS — Class 6 Coaching",
+  "short_name": "JNV MISSIONS",
+  "description": "Class 6 Jawahar Navodaya Vidyalaya & Sainik School coaching portal.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

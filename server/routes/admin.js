@@ -41,7 +41,7 @@ router.get('/teachers', async (req, res, next) => {
 
     const [teachers, totalItems] = await Promise.all([
       User.find(filter)
-        .select('_id name email subjectSpecialty isActive createdAt lastLoginAt')
+        .select('_id name email subjectSpecialty isActive createdAt lastLoginAt youtube.connected youtube.channelTitle')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -67,6 +67,10 @@ router.get('/teachers', async (req, res, next) => {
       subjectSpecialty: t.subjectSpecialty || '',
       isActive: Boolean(t.isActive),
       lectureCount: countMap.get(String(t._id)) || 0,
+      youtube: {
+        connected: Boolean(t.youtube?.connected),
+        channelTitle: t.youtube?.channelTitle || '',
+      },
       lastLoginAt: t.lastLoginAt,
       createdAt: t.createdAt,
     }));

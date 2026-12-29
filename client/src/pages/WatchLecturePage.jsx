@@ -18,6 +18,7 @@ import {
 import DashboardLayout from '../components/layout/DashboardLayout';
 import LectureModal from '../components/lectures/LectureModal';
 import LiveDoubtChat from '../components/lectures/LiveDoubtChat';
+import LiveRoom from '../components/lectures/LiveRoom';
 import { WatchPageSkeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
@@ -219,6 +220,7 @@ export default function WatchLecturePage() {
 
   const badge = lecture ? getSubjectStyle(lecture.subject) : null;
   const isLiveNow = lecture?.type === 'live' && lecture?.liveStatus === 'live';
+  const useLiveKitRoom = lecture?.provider === 'livekit' && isLiveNow;
 
   return (
     <DashboardLayout
@@ -248,23 +250,45 @@ export default function WatchLecturePage() {
           </Link>
         </div>
       ) : lecture ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          {/* Left: Player + Info */}
-          <div className="xl:col-span-8 space-y-4">
-            <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-lg">
-              <div ref={playerHostRef} className="w-full h-full" />
-              {user?.role === 'student' && (
-                <div
-                  className="pointer-events-none select-none absolute bottom-14 right-3 px-2.5 py-1 rounded-md text-[10px] font-semibold tracking-wide"
-                  style={{
-                    backgroundColor: 'rgba(0,0,0,0.34)',
-                    color: 'rgba(255,255,255,0.62)',
-                  }}
-                >
-                  {user.name} · {user.email}
-                </div>
-              )}
-            </div>
+        <div className={useLiveKitRoom ? 'space-y-5' : 'grid grid-cols-1 xl:grid-cols-12 gap-6 items-start'}>
+          {/* Left / Full Width for LiveKit Room */}
+          <div className={useLiveKitRoom ? 'space-y-4' : 'xl:col-span-8 space-y-4'}>
+            {useLiveKitRoom ? (
+              <LiveRoom
+                lecture={lecture}
+                onEnded={() => setLecture((prev) => (prev ? { ...prev, liveStatus: 'ended', egressId: '' } : prev))}
+              />
+            ) : lecture.youtubeVideoId ? (
+              <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-lg">
+                <div ref={playerHostRef} className="w-full h-full" />
+                {user?.role === 'student' && (
+                  <div
+                    className="pointer-events-none select-none absolute bottom-14 right-3 px-2.5 py-1 rounded-md text-[10px] font-semibold tracking-wide"
+                    style={{
+                      backgroundColor: 'rgba(0,0,0,0.34)',
+                      color: 'rgba(255,255,255,0.62)',
+                    }}
+                  >
+                    {user.name} · {user.email}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                className="aspect-video w-full rounded-2xl flex flex-col items-center justify-center p-6 text-center"
+                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
+              >
+                <Radio className="w-9 h-9 mb-2 opacity-40" style={{ color: 'var(--primary)' }} />
+                <p className="text-sm font-bold" style={{ color: 'var(--fg)' }}>
+                  This live class has ended
+                </p>
+                <p className="text-xs mt-1 max-w-sm" style={{ color: 'var(--fg-muted)' }}>
+                  {lecture.canEdit
+                    ? 'Click Edit to attach the YouTube replay link so students can watch it anytime.'
+                    : 'The teacher will attach the recorded replay link soon.'}
+                </p>
+              </div>
+            )}
 
             {autoNotice && (
               <div
@@ -351,7 +375,7 @@ export default function WatchLecturePage() {
                     </button>
                   )}
 
-                  {lecture.canEdit && isLiveNow && (
+                  {lecture.canEdit && isLiveNow && !useLiveKitRoom && (
                     <button
                       type="button"
                       disabled={liveUpdating}
@@ -423,11 +447,11 @@ export default function WatchLecturePage() {
             </div>
           </div>
 
-          {/* Right Column: Live Doubt Chat + Up Next */}
+          {/* Right Column (hidden during full-width LiveKit room, which has built-in instant chat!) */}
+          {!useLiveKitRoom && (
           <aside className="xl:col-span-4 space-y-5">
             <LiveDoubtChat
               lectureId={lecture.id}
-              isLive={isLiveNow}
               isStaffOwner={Boolean(lecture.isBatchStaff)}
             />
 
@@ -477,6 +501,7 @@ export default function WatchLecturePage() {
               )}
             </div>
           </aside>
+          )}
         </div>
       ) : null}
 

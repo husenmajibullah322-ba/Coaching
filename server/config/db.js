@@ -10,7 +10,8 @@ export async function connectDB() {
   }
 
   if (!env.mongodbUri) {
-    const err = new Error('Database connection is not configured. Please set MONGODB_URI in .env.');
+    console.error('[DB] MONGODB_URI is not set in root .env');
+    const err = new Error('Service temporarily unavailable. Please try again shortly.');
     err.statusCode = 503;
     throw err;
   }
