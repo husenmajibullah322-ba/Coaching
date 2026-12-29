@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/landing/Navbar';
 import HeroSection from '../components/landing/HeroSection';
 import CourseCategoriesSection from '../components/landing/CourseCategoriesSection';
@@ -8,31 +8,32 @@ import FreeLecturesSection from '../components/landing/FreeLecturesSection';
 import YoutubeCommunitySection from '../components/landing/YoutubeCommunitySection';
 import FaqSection from '../components/landing/FaqSection';
 import Footer from '../components/landing/Footer';
-import AuthPreviewModal from '../components/landing/AuthPreviewModal';
 
 export default function LandingPage() {
-  const [authModalMode, setAuthModalMode] = useState(null);
+  const navigate = useNavigate();
+
+  const handleOpenAuth = (mode) => {
+    navigate(mode === 'signup' ? '/signup' : '/login');
+  };
 
   return (
     <div
       className="min-h-screen flex flex-col"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--fg)' }}
     >
-      <Navbar onOpenAuth={setAuthModalMode} />
+      <Navbar onOpenAuth={handleOpenAuth} />
 
       <main className="flex-1">
-        <HeroSection onOpenAuth={setAuthModalMode} />
+        <HeroSection onOpenAuth={handleOpenAuth} />
         <CourseCategoriesSection />
-        <PortalBannerSection onOpenAuth={setAuthModalMode} />
-        <StudyResourcesSection onOpenAuth={setAuthModalMode} />
+        <PortalBannerSection onOpenAuth={handleOpenAuth} />
+        <StudyResourcesSection onOpenAuth={handleOpenAuth} />
         <FreeLecturesSection />
-        <YoutubeCommunitySection onOpenAuth={setAuthModalMode} />
+        <YoutubeCommunitySection onOpenAuth={handleOpenAuth} />
         <FaqSection />
       </main>
 
-      <Footer onOpenAuth={setAuthModalMode} />
-
-      <AuthPreviewModal mode={authModalMode} onClose={() => setAuthModalMode(null)} />
+      <Footer onOpenAuth={handleOpenAuth} />
     </div>
   );
 }

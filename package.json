@@ -2,10 +2,13 @@
   "name": "jnv-missions-coaching-app",
   "private": true,
   "version": "1.0.0",
-  "description": "JNV MISSIONS - Jawahar Navodaya Vidyalaya Entrance Exam Coaching Platform (Pure JS, React + Express)",
+  "description": "JNV MISSIONS - Jawahar Navodaya Vidyalaya Class 6 Coaching Platform (Pure JS, React + Express)",
   "scripts": {
     "dev": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
     "build": "npm --prefix client run build",
-    "preview": "npm --prefix client run preview"
+    "preview": "npm --prefix client run preview",
+    "seed": "npm --prefix server run seed",
+    "install:all": "npm --prefix client install && npm --prefix server install"
   }
 }
