@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tasteful, cheerful student-friendly palette inspired by JNV MISSIONS & modern Indian edtech */
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-muted: #f1f5f9;
+  --surface-strong: #e2e8f0;
+  --border: #e5e7eb;
+  --border-strong: #cbd5e1;
+
+  --fg: #111827;
+  --fg-secondary: #374151;
+  --fg-muted: #6b7280;
+
+  /* Primary & secondary brand accents */
+  --primary: #4f46e5;         /* Royal Indigo */
+  --primary-hover: #4338ca;
+  --primary-fg: #ffffff;
+  --primary-soft: #eef2ff;
+  --primary-border: #c7d2fe;
+
+  --accent-amber: #b45309;
+  --accent-amber-soft: #fffbeb;
+  --accent-emerald: #047857;
+  --accent-emerald-soft: #ecfdf5;
+  --accent-sky: #0369a1;
+  --accent-sky-soft: #f0f9ff;
+  --link-accent: #4338ca;
+  --accent-rose: #e11d48;
+  --accent-rose-soft: #fff1f2;
+  --accent-violet: #7c3aed;
+  --accent-violet-soft: #f5f3ff;
+  --yt-red: #dc2626;
+  --yt-red-soft: #fef2f2;
+
+  --hero-gradient-a: rgba(99, 102, 241, 0.14);
+  --hero-gradient-b: rgba(251, 191, 36, 0.11);
+  --hero-base: #f8f7ff;
+
+  --banner-gradient-a: #eef2ff;
+  --banner-gradient-b: #f5f3ff;
+
+  --btn-dark-bg: #111827;
+  --btn-dark-hover: #1f2937;
+  --btn-dark-fg: #ffffff;
+
+  --shadow-elevated: 0 14px 36px -14px rgba(17, 24, 39, 0.12), 0 4px 10px -4px rgba(79, 70, 229, 0.08);
+  --shadow-card: 0 6px 20px -10px rgba(17, 24, 39, 0.08);
+}
+
+.dark {
+  --bg: #0b1020;
+  --surface: #11172a;
+  --surface-subtle: #0f1526;
+  --surface-muted: #172038;
+  --surface-strong: #23304f;
+  --border: #1e293b;
+  --border-strong: #334155;
+
+  --fg: #f8fafc;
+  --fg-secondary: #cbd5e1;
+  --fg-muted: #94a3b8;
+
+  --primary: #6366f1;
+  --primary-hover: #818cf8;
+  --primary-fg: #ffffff;
+  --primary-soft: rgba(99, 102, 241, 0.16);
+  --primary-border: rgba(129, 140, 248, 0.35);
+
+  --accent-amber: #fbbf24;
+  --accent-amber-soft: rgba(245, 158, 11, 0.14);
+  --accent-emerald: #34d399;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+  --accent-sky: #38bdf8;
+  --accent-sky-soft: rgba(14, 165, 233, 0.14);
+  --link-accent: #a5b4fc;
+  --accent-rose: #fb7185;
+  --accent-rose-soft: rgba(244, 63, 94, 0.14);
+  --accent-violet: #a78bfa;
+  --accent-violet-soft: rgba(139, 92, 246, 0.14);
+  --yt-red: #f87171;
+  --yt-red-soft: rgba(220, 38, 38, 0.16);
+
+  --hero-gradient-a: rgba(99, 102, 241, 0.22);
+  --hero-gradient-b: rgba(245, 158, 11, 0.1);
+  --hero-base: #0d1326;
+
+  --banner-gradient-a: #151e38;
+  --banner-gradient-b: #1b1d3d;
+
+  --btn-dark-bg: #f8fafc;
+  --btn-dark-hover: #e2e8f0;
+  --btn-dark-fg: #0b1020;
+
+  --shadow-elevated: 0 18px 40px -14px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(99, 102, 241, 0.15);
+  --shadow-card: 0 8px 24px -10px rgba(0, 0, 0, 0.45);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: #ffffff;
+  }
+}
+
+.ed-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.ed-card:hover {
+  border-color: var(--primary-border);
+  transform: translateY(-2px);
+}
+
+.ed-elevated {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-elevated);
+}
+
+.ed-btn-primary {
+  background-color: var(--primary);
+  color: var(--primary-fg);
+  border: 1px solid var(--primary);
+  transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+  box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.45);
+}
+
+.ed-btn-primary:hover {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.ed-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.ed-btn-dark {
+  background-color: var(--btn-dark-bg);
+  color: var(--btn-dark-fg);
+  border: 1px solid var(--btn-dark-bg);
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.ed-btn-dark:hover {
+  background-color: var(--btn-dark-hover);
+}
+
+.ed-btn-secondary {
+  background-color: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.ed-btn-secondary:hover {
+  background-color: var(--primary-soft);
+  border-color: var(--primary-border);
+}
+
+.hero-backdrop {
+  background:
+    radial-gradient(ellipse 55% 75% at 78% 35%, var(--hero-gradient-a) 0%, transparent 70%),
+    radial-gradient(ellipse 45% 60% at 18% 20%, var(--hero-gradient-b) 0%, transparent 65%),
+    linear-gradient(180deg, var(--hero-base) 0%, var(--hero-base) 72%, var(--bg) 100%);
+}
+
+.banner-gradient {
+  background: linear-gradient(125deg, var(--banner-gradient-a) 0%, var(--banner-gradient-b) 60%, var(--accent-amber-soft) 100%);
+  border: 1px solid var(--primary-border);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
