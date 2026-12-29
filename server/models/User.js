@@ -30,10 +30,23 @@ const userSchema = new mongoose.Schema(
       enum: ALLOWED_ROLES,
       default: 'student',
       required: true,
+      index: true,
+    },
+    subjectSpecialty: {
+      type: String,
+      trim: true,
+      maxlength: 80,
+      default: '',
+    },
+    notificationPrefs: {
+      newLectures: { type: Boolean, default: true },
+      announcements: { type: Boolean, default: true },
+      emailUpdates: { type: Boolean, default: false },
     },
     isActive: {
       type: Boolean,
       default: true,
+      index: true,
     },
     resetPasswordTokenHash: {
       type: String,
@@ -61,6 +74,12 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     name: this.name,
     email: this.email,
     role: this.role,
+    subjectSpecialty: this.subjectSpecialty || '',
+    notificationPrefs: this.notificationPrefs || {
+      newLectures: true,
+      announcements: true,
+      emailUpdates: false,
+    },
     isActive: this.isActive,
     lastLoginAt: this.lastLoginAt,
     createdAt: this.createdAt,

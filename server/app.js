@@ -6,6 +6,13 @@ import { getAllowedOrigins } from './config/env.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.js';
+import lectureRoutes from './routes/lectures.js';
+import batchRoutes from './routes/batches.js';
+import doubtRoutes from './routes/doubts.js';
+import progressRoutes from './routes/progress.js';
+import notificationRoutes from './routes/notifications.js';
+import settingsRoutes from './routes/settings.js';
+import adminRoutes from './routes/admin.js';
 
 const app = express();
 
@@ -56,6 +63,13 @@ app.get('/api/health', (req, res) => {
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/batches', batchRoutes);
+app.use('/api/lectures', lectureRoutes);
+app.use('/api/doubts', doubtRoutes);
+app.use('/api/progress', progressRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 & safe error handler
 app.use('/api/*', notFoundHandler);

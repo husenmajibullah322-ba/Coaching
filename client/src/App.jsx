@@ -7,7 +7,12 @@ import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
-import DashboardPlaceholderPage from './pages/DashboardPlaceholderPage';
+import DashboardPage from './pages/DashboardPage';
+import BatchesPage from './pages/BatchesPage';
+import LecturesPage from './pages/LecturesPage';
+import WatchLecturePage from './pages/WatchLecturePage';
+import TeachersPage from './pages/TeachersPage';
+import SettingsPage from './pages/SettingsPage';
 
 export default function App() {
   return (
@@ -20,14 +25,56 @@ export default function App() {
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+
             <Route
               path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <DashboardPlaceholderPage />
+                  <DashboardPage />
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/batches"
+              element={
+                <ProtectedRoute>
+                  <BatchesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/lectures"
+              element={
+                <ProtectedRoute>
+                  <LecturesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/lectures/:id"
+              element={
+                <ProtectedRoute>
+                  <WatchLecturePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teachers"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <TeachersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
